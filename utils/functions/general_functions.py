@@ -128,6 +128,29 @@ def get_casas_validas():
 	return sorted(casas_validas + [nome_casa_por_id(NOTIE_ID)])
 
 
+@st.cache_data(ttl=600)
+def _casas_com_extrato_no_ano():
+	"""Casas do grupo 100 com extrato bancário no ano corrente. Ficam fora as lojas que a
+	conciliação soma em outra casa (ver normalização em queries_conciliacao.py)."""
+	df = dataframe_query('''
+		SELECT DISTINCT te.NOME_FANTASIA AS Casa
+		FROM T_EXTRATOS_BANCARIOS teb
+		INNER JOIN T_CONTAS_BANCARIAS tcb ON teb.FK_CONTA_BANCARIA = tcb.ID
+		INNER JOIN T_EMPRESAS te ON tcb.FK_LOJA = te.ID
+		WHERE te.FK_GRUPO_EMPRESA = 100
+		  AND te.ID NOT IN (161, 162, 175, 177, 178, 179)
+		  AND teb.DATA_TRANSACAO >= MAKEDATE(YEAR(CURDATE()), 1)
+	''')
+	return df['Casa'].dropna().tolist()
+
+
+def get_casas_conciliacao():
+	"""Casas das telas de conciliação: get_casas_validas() mais toda casa do grupo com extrato
+	bancário no ano. Assim empresa nova entra no farol quando o extrato dela começa a chegar,
+	sem precisar mexer na lista fixa (que também alimenta DRE, forecast e input)."""
+	return sorted(set(get_casas_validas()) | set(_casas_com_extrato_no_ano()))
+
+
 def get_cores_casas():
 	from utils.constants.general_constants import cores_casas, NOTIE_ID, COR_NOTIE
 	return {**cores_casas, nome_casa_por_id(NOTIE_ID): COR_NOTIE}
