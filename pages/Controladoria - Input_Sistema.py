@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 from utils.functions.general_functions import config_sidebar, mysql_connection_fb, get_casas_validas
 from utils.functions.controladoria_descontos_dre import limpeza_linhas
-from utils.functions.controladoria_input_sistema import prepara_partes_headcount, prepara_colunas_real_dre
+from utils.functions.controladoria_input_sistema import prepara_partes_headcount, prepara_colunas_real_dre, ajusta_categorias_real_dre_escritorio
 from utils.queries_conciliacao import GET_CASAS_INPUT_SISTEMA
 from utils.queries_controladoria import GET_PLATAFORMAS_BILHETERIA
 from utils.components import button_download, seletor_ano, seletor_mes
@@ -237,6 +237,7 @@ elif tipo_formatacao == 'Real DRE':
         # Arquivo do Blue Note - Consolidado (Download DRE): aba 'DRE' é a consolidada, cada casa lê a sua
         elif casa == 'Blue Note - São Paulo': aba_dre = 'DRE Blue Note SP'
         elif casa == 'Blue Note SP (Sala 2)': aba_dre = 'DRE Blue Note Sala 2'
+        elif casa == 'Escritório Fabrica de Bares': aba_dre = 0 # DRE do Escritório não tem aba 'DRE': lê a primeira aba
         else: aba_dre = 'DRE'
 
         df = pd.read_excel(uploaded_file, sheet_name=aba_dre, skiprows=3)
@@ -256,6 +257,9 @@ elif tipo_formatacao == 'Real DRE':
         # Remove linha 'Eventos A&B' inclusa no CMV para não conflitar com a do Faturamento Bruto
         mask = df_transformado['Unnamed: 0'] == 'Eventos A&B'
         df_transformado = df_transformado[~(mask & mask.cumsum().gt(1))]
+
+        if casa == 'Escritório Fabrica de Bares':
+            df_transformado = ajusta_categorias_real_dre_escritorio(df_transformado)
 
         # Arquivo baixado do Download DRE e não salvo no Excel só tem as fórmulas, sem valor calculado,
         # e o pandas lê essas células como vazias (vira tudo zero)

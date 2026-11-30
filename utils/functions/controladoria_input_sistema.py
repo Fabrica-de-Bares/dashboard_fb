@@ -57,6 +57,33 @@ def prepara_colunas_real_dre(df, casa, ano, mes_selecionado):
     return df_transformado, colunas_meses
 
 
+def renomeia_linhas_secao(df, inicio_secao, fim_secao, de_para):
+    # Renomeia (na coluna 'Unnamed: 0') só as linhas entre a primeira ocorrência de inicio_secao e a de fim_secao
+    col = df['Unnamed: 0']
+    inicio = df.index[col == inicio_secao]
+    fim = df.index[col == fim_secao]
+    if inicio.empty or fim.empty:
+        return df
+
+    df = df.copy()
+    na_secao = (df.index > inicio[0]) & (df.index < fim[0])
+    for nome_antigo, nome_novo in de_para.items():
+        df.loc[na_secao & (col == nome_antigo), 'Unnamed: 0'] = nome_novo
+    return df
+
+
+def ajusta_categorias_real_dre_escritorio(df):
+    # DRE do Escritório tem nomes repetidos em seções diferentes; no banco a CATEGORIA é só o nome,
+    # então as linhas repetidas seriam somadas juntas (Orçamento Operacional, Quarter Day)
+
+    # Centro de custo 'Marketing' do PJ x grupo de despesa 'Marketing'
+    df = renomeia_linhas_secao(df, 'PJ', 'Salários', {'Marketing': 'Marketing - PJ'})
+
+    # Subgrupo dentro de Custos Eventos: mesmo nome que as casas já usam no modelo 2026
+    df = renomeia_linhas_secao(df, '(-) Custos Eventos', 'MARGEM BRUTA DE CONTRIBUIÇÃO', {'Serviços de Terceiros': 'Serviços de Terceiros - Eventos'})
+    return df
+
+
 def prepara_partes_headcount(df, tipo_dado, ano):
     if tipo_dado == 'Nº COLABORADORES':
         df = df.dropna(subset=['Unnamed: 0'])
