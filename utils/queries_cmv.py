@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from utils.functions.general_functions import dataframe_query, execute_query
+from utils.consumo_funcionario import cte_contagens_consumo, substituido_pela_contagem
 
 
 # CMV Teórico - Análise de Fichas Técnicas
@@ -983,8 +984,11 @@ def GET_TRANSF_ESTOQUE():
 
 @st.cache_data
 def GET_PERDAS_E_CONSUMO_AGRUPADOS():
+  # Desde 10/12/2026: contagem de Consumo Funcionário da BlueMe no lugar do lançamento de
+  # Consumo Interno do EPM do mesmo mês (regra em utils/consumo_funcionario.py).
   return dataframe_query(f'''
-  WITH vpec AS (
+  WITH {cte_contagens_consumo("IN (SELECT ID FROM T_EMPRESAS WHERE FK_GRUPO_EMPRESA = 100)")},
+  vpec AS (
     SELECT
       tpecc.ID AS Perdas_ID,
       tl.ID AS ID_Loja,
@@ -1002,6 +1006,18 @@ def GET_PERDAS_E_CONSUMO_AGRUPADOS():
     FROM
       T_PERDAS_E_CONSUMO_CONSOLIDADOS tpecc
     JOIN T_EMPRESAS tl ON tpecc.FK_EMPRESA = tl.ID
+    WHERE NOT {substituido_pela_contagem()}
+    UNION ALL
+    SELECT
+      c.ID_Contagem AS Perdas_ID,
+      tl.ID AS ID_Loja,
+      tl.NOME_FANTASIA AS Loja,
+      LAST_DAY(c.Competencia) AS Data_Baixa,
+      c.Valor AS Consumo_Interno,
+      0 AS Quebras_e_Perdas,
+      CAST(c.Competencia AS DATE) AS Primeiro_Dia_Mes
+    FROM contagem c
+    JOIN T_EMPRESAS tl ON c.FK_EMPRESA = tl.ID
   )
   SELECT
     vpec.ID_Loja,

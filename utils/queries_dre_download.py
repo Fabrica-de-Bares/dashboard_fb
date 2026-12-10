@@ -1,6 +1,7 @@
 import streamlit as st
 from utils.concierge_corte import CORTE_CONCIERGE, juntar_concierge
 from utils.functions.general_functions import dataframe_query
+from utils.consumo_funcionario import cte_contagens_consumo, substituido_pela_contagem
 
 
 @st.cache_data
@@ -945,7 +946,24 @@ def DRE_AUT_TRANSFERENCIAS(ids_casa):
 
 @st.cache_data
 def DRE_AUT_CONSUMO_FUNCIONARIOS(ids_casa):
+  # Desde 10/12/2026: contagem de Consumo Funcionário da BlueMe no lugar do lançamento de
+  # Consumo Interno do EPM do mesmo mês (regra em utils/consumo_funcionario.py). As colunas
+  # A–G não mudam: o modelo de DRE soma F (Valor) por D (Mes_Texto) em CMV_Manual linha 15.
+  # Origem entra por último (H).
   return dataframe_query(f'''
+  WITH {cte_contagens_consumo(f"IN ({ids_casa})")}
+  SELECT
+    c.ID_Contagem as 'ID_Consumo_Funcionarios',
+    te.NOME_FANTASIA as 'Casa',
+    LAST_DAY(c.Competencia) as 'Data_Baixa',
+    DATE_FORMAT(c.Competencia, '%m/%Y') AS Mes_Texto,
+    'CONTAGEM CONSUMO FUNCIONÁRIO (BLUEME)' as 'Motivo',
+    c.Valor as 'Valor',
+    CONCAT('Contagem ', c.ID_Contagem) as 'Observacoes',
+    'BLUEME' as 'Origem'
+  FROM contagem c
+  INNER JOIN T_EMPRESAS te ON (c.FK_EMPRESA = te.ID)
+  UNION ALL
   SELECT
     tpecc.ID as 'ID_Consumo_Funcionarios',
     te.NOME_FANTASIA as 'Casa',
@@ -953,12 +971,14 @@ def DRE_AUT_CONSUMO_FUNCIONARIOS(ids_casa):
     DATE_FORMAT(tpecc.DATA_BAIXA, '%m/%Y') AS Mes_Texto,
     tmp.DESCRICAO as 'Motivo',
     tpecc.VALOR as 'Valor',
-    tpecc.OBSERVACOES as 'Observacoes'
+    tpecc.OBSERVACOES as 'Observacoes',
+    'EPM' as 'Origem'
   FROM T_PERDAS_E_CONSUMO_CONSOLIDADOS tpecc
   INNER JOIN T_EMPRESAS te ON (tpecc.FK_EMPRESA = te.ID)
   INNER JOIN T_MOTIVO_PERDAS tmp ON (tpecc.FK_MOTIVO = tmp.ID)
   WHERE te.ID IN ({ids_casa})
-  AND STR_TO_DATE(tpecc.DATA_BAIXA, '%Y-%m-%d') >= '2025-12-01 00:00:00';
+  AND STR_TO_DATE(tpecc.DATA_BAIXA, '%Y-%m-%d') >= '2025-12-01 00:00:00'
+  AND NOT {substituido_pela_contagem()};
   ''')
 
 
