@@ -94,7 +94,7 @@ with st.container(border=True):
 
     if st.button('Atualizar e baixar arquivo', type='secondary', icon=":material/progress_activity:"):
         status = st.empty()
-        status.warning('Preperando dados do arquivo...')
+        status.warning('Preparando dados do arquivo...')
 
         # Carrega dados das abas
         ## Faturamento
