@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 from utils.functions.general_functions import dataframe_query, execute_query
-from utils.consumo_funcionario import cte_contagens_consumo, substituido_pela_contagem
+from utils.consumo_funcionario import cte_contagens_consumo, sem_lancamento_no_epm
 
 
 # CMV Teórico - Análise de Fichas Técnicas
@@ -984,8 +984,8 @@ def GET_TRANSF_ESTOQUE():
 
 @st.cache_data
 def GET_PERDAS_E_CONSUMO_AGRUPADOS():
-  # Desde 10/12/2026: contagem de Consumo Funcionário da BlueMe no lugar do lançamento de
-  # Consumo Interno do EPM do mesmo mês (regra em utils/consumo_funcionario.py).
+  # Desde 10/12/2026: contagem de Consumo Funcionário da BlueMe no mês em que a casa não tem
+  # Consumo Interno no EPM; o EPM prevalece (regra em utils/consumo_funcionario.py).
   return dataframe_query(f'''
   WITH {cte_contagens_consumo("IN (SELECT ID FROM T_EMPRESAS WHERE FK_GRUPO_EMPRESA = 100)")},
   vpec AS (
@@ -1006,7 +1006,6 @@ def GET_PERDAS_E_CONSUMO_AGRUPADOS():
     FROM
       T_PERDAS_E_CONSUMO_CONSOLIDADOS tpecc
     JOIN T_EMPRESAS tl ON tpecc.FK_EMPRESA = tl.ID
-    WHERE NOT {substituido_pela_contagem()}
     UNION ALL
     SELECT
       c.ID_Contagem AS Perdas_ID,
@@ -1018,6 +1017,7 @@ def GET_PERDAS_E_CONSUMO_AGRUPADOS():
       CAST(c.Competencia AS DATE) AS Primeiro_Dia_Mes
     FROM contagem c
     JOIN T_EMPRESAS tl ON c.FK_EMPRESA = tl.ID
+    WHERE {sem_lancamento_no_epm()}
   )
   SELECT
     vpec.ID_Loja,
