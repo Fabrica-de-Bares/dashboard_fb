@@ -1,7 +1,7 @@
 import streamlit as st
 from utils.concierge_corte import CORTE_CONCIERGE, juntar_concierge
 from utils.functions.general_functions import dataframe_query
-from utils.consumo_funcionario import cte_contagens_consumo, substituido_pela_contagem
+from utils.consumo_funcionario import cte_contagens_consumo, sem_lancamento_no_epm
 
 
 @st.cache_data
@@ -946,8 +946,8 @@ def DRE_AUT_TRANSFERENCIAS(ids_casa):
 
 @st.cache_data
 def DRE_AUT_CONSUMO_FUNCIONARIOS(ids_casa):
-  # Desde 10/12/2026: contagem de Consumo Funcionário da BlueMe no lugar do lançamento de
-  # Consumo Interno do EPM do mesmo mês (regra em utils/consumo_funcionario.py). As colunas
+  # Desde 10/12/2026: contagem de Consumo Funcionário da BlueMe no mês em que a casa não tem
+  # Consumo Interno no EPM; o EPM prevalece (regra em utils/consumo_funcionario.py). As colunas
   # A–G não mudam: o modelo de DRE soma F (Valor) por D (Mes_Texto) em CMV_Manual linha 15.
   # Origem entra por último (H).
   return dataframe_query(f'''
@@ -963,6 +963,7 @@ def DRE_AUT_CONSUMO_FUNCIONARIOS(ids_casa):
     'BLUEME' as 'Origem'
   FROM contagem c
   INNER JOIN T_EMPRESAS te ON (c.FK_EMPRESA = te.ID)
+  WHERE {sem_lancamento_no_epm()}
   UNION ALL
   SELECT
     tpecc.ID as 'ID_Consumo_Funcionarios',
@@ -977,8 +978,7 @@ def DRE_AUT_CONSUMO_FUNCIONARIOS(ids_casa):
   INNER JOIN T_EMPRESAS te ON (tpecc.FK_EMPRESA = te.ID)
   INNER JOIN T_MOTIVO_PERDAS tmp ON (tpecc.FK_MOTIVO = tmp.ID)
   WHERE te.ID IN ({ids_casa})
-  AND STR_TO_DATE(tpecc.DATA_BAIXA, '%Y-%m-%d') >= '2025-12-01 00:00:00'
-  AND NOT {substituido_pela_contagem()};
+  AND STR_TO_DATE(tpecc.DATA_BAIXA, '%Y-%m-%d') >= '2025-12-01 00:00:00';
   ''')
 
 

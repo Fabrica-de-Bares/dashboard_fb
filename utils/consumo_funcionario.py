@@ -2,10 +2,10 @@
 
 Regra única, igual à do Dash BlueMe (blueme-dashboard, queries/cmv/17 e 29):
 
-- A partir da competência nov/2026, se a casa tem contagem de Consumo Funcionário na BlueMe
-  no mês, ela vale e o lançamento de Consumo Interno (T_PERDAS_E_CONSUMO_CONSOLIDADOS,
-  FK_MOTIVO = 106) do mesmo mês fica de fora. Sem contagem, vale o EPM. Antes de nov/2026,
-  só o EPM. Outros motivos do EPM nunca são substituídos.
+- A partir da competência nov/2026, o lançamento de Consumo Interno do EPM
+  (T_PERDAS_E_CONSUMO_CONSOLIDADOS, FK_MOTIVO = 106) prevalece, para não mudar resultado já
+  fechado. A contagem de Consumo Funcionário da BlueMe só entra no mês em que a casa não tem
+  esse lançamento. Antes de nov/2026, só o EPM.
 - Mês de referência: a tela grava o dia 01 do mês seguinte (convenção do inventário).
   Contagem antiga gravou o dia em que foi feita: até o dia 10 vale para o mês anterior.
 - Valor: só linhas de Alimentos e Bebidas (N1 100 e 101). Preço = média do mês de referência
@@ -75,10 +75,12 @@ def cte_contagens_consumo(filtro_empresa: str, desde: str = VIGENCIA) -> str:
   )'''
 
 
-def substituido_pela_contagem(alias_perdas: str = "tpecc") -> str:
-    """Condição SQL: lançamento de Consumo Interno do EPM que a contagem do mesmo mês substitui."""
-    return f'''({alias_perdas}.FK_MOTIVO = 106 AND EXISTS (
-      SELECT 1 FROM contagem c
-      WHERE c.FK_EMPRESA = {alias_perdas}.FK_EMPRESA
-        AND c.Competencia = DATE_FORMAT({alias_perdas}.DATA_BAIXA, '%Y-%m-01')
-    ))'''
+def sem_lancamento_no_epm(alias_contagem: str = "c") -> str:
+    """Condição SQL: a contagem só vale se a casa não tem Consumo Interno no EPM no mês."""
+    return f'''NOT EXISTS (
+      SELECT 1 FROM T_PERDAS_E_CONSUMO_CONSOLIDADOS p
+      WHERE p.FK_EMPRESA = {alias_contagem}.FK_EMPRESA
+        AND p.FK_MOTIVO = 106
+        AND p.DATA_BAIXA >= {alias_contagem}.Competencia
+        AND p.DATA_BAIXA < DATE_ADD({alias_contagem}.Competencia, INTERVAL 1 MONTH)
+    )'''
