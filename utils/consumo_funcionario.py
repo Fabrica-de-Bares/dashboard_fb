@@ -6,8 +6,10 @@ Regra única, igual à do Dash BlueMe (blueme-dashboard, queries/cmv/17 e 29):
   (T_PERDAS_E_CONSUMO_CONSOLIDADOS, FK_MOTIVO = 106) prevalece, para não mudar resultado já
   fechado. A contagem de Consumo Funcionário da BlueMe só entra no mês em que a casa não tem
   esse lançamento. Antes de nov/2026, só o EPM.
-- Mês de referência: a tela grava o dia 01 do mês seguinte (convenção do inventário).
-  Contagem antiga gravou o dia em que foi feita: até o dia 10 vale para o mês anterior.
+- Mês de referência = mês da data da contagem. O padrão é a casa lançar ao longo do próprio
+  mês; para lançar no mês seguinte, a tela tem a opção "mês anterior", que grava o último dia
+  do mês anterior. Contagens até o ID 726 (antes dessa regra): até o dia 10 valem para o mês
+  anterior.
 - Valor: só linhas de Alimentos e Bebidas (N1 100 e 101). Preço = média do mês de referência
   na casa; sem ela, a última média mensal da casa até o mês; sem média, a última compra da
   casa; sem ela, a última compra do grupo.
@@ -27,7 +29,7 @@ def cte_contagens_consumo(filtro_empresa: str, desde: str = VIGENCIA) -> str:
       tac.ID AS ID_Contagem,
       tac.FK_EMPRESA,
       DATE_FORMAT(
-        IF(DAY(tac.DATA_AGRUPAMENTO) <= 10, DATE_SUB(tac.DATA_AGRUPAMENTO, INTERVAL 1 MONTH), tac.DATA_AGRUPAMENTO),
+        IF(tac.ID <= 726 AND DAY(tac.DATA_AGRUPAMENTO) <= 10, DATE_SUB(tac.DATA_AGRUPAMENTO, INTERVAL 1 MONTH), tac.DATA_AGRUPAMENTO),
         '%Y-%m-01'
       ) AS Competencia,
       ci.FK_INSUMO,
