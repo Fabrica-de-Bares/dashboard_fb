@@ -99,7 +99,13 @@ def main():
 	with st.container(border=True):
 		col1, col2, col3 = st.columns([0.1, 2.6, 0.1], gap="large", vertical_alignment="center")
 		df_farol = filtra_parcelas_atrasadas(df_parcelas_filtradas_por_status)
-		df_farol = df_format_date_columns_brazilian(df_farol, ['Data Vencimento', 'Data Recebimento'])
+		# Data do Evento: mostra se o evento já aconteceu sem a parcela estar paga
+		df_farol = df_farol.merge(df_eventos[['ID Evento', 'Data Evento']], how='left', on='ID Evento')
+		colunas_farol = df_farol.columns.tolist()
+		colunas_farol.remove('Data Evento')
+		colunas_farol.insert(colunas_farol.index('Nome Evento') + 1, 'Data Evento')
+		df_farol = df_farol[colunas_farol]
+		df_farol = df_format_date_columns_brazilian(df_farol, ['Data Evento', 'Data Vencimento', 'Data Recebimento'])
 		df_farol_download = df_farol.copy()
 		df_farol = format_columns_brazilian(df_farol, ['Valor Parcela'])
 		df_farol = rename_colunas_parcelas(df_farol)
