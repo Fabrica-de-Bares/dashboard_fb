@@ -477,10 +477,12 @@ def grafico_barras_locacao_priceless(df_parcelas, df_eventos, tipo_data, espaco,
     # Normaliza
     df_parcelas['Categoria Parcela'] = df_parcelas['Categoria Parcela'].str.replace('ç', 'c')
 
-    # Filtra pela categoria 'Locação'
+    # Filtra pela categoria 'Locação' e pelas parcelas da BlueMe (sem categoria), que levam a parte de cada
+    # sala na proporção do total do evento (BLUEME-565, ver calcular_repasses_gazit_parcelas)
+    rateio = df_parcelas['Rateio do Total'] if 'Rateio do Total' in df_parcelas.columns else False
     df_parcelas = (
     df_parcelas
-    .loc[df_parcelas['Categoria Parcela'] == 'Locacão']
+    .loc[(df_parcelas['Categoria Parcela'] == 'Locacão') | rateio]
     .copy()
     )
 
@@ -593,7 +595,7 @@ def grafico_barras_locacao_priceless(df_parcelas, df_eventos, tipo_data, espaco,
         col1, col2, col3 = st.columns([1, 12, 1])
         with col2:
             df_parcelas = df_filtrar_mes(df_parcelas, tipo_data, mes_selecionado)
-            df_parcelas.drop(columns=['Mes', 'Ano', 'Valor Total Locação', 'Total Gazit', 'Repasse_Gazit_Bruto', 'Repasse_Gazit_Liquido'], inplace=True)
+            df_parcelas.drop(columns=['Mes', 'Ano', 'Valor Total Locação', 'Total Gazit', 'Repasse_Gazit_Bruto', 'Repasse_Gazit_Liquido', 'Valor Total Evento', 'Rateio do Total'], inplace=True, errors='ignore')
             df_parcelas = df_formata_datas_sem_horario(df_parcelas, ['Data Vencimento', 'Data Recebimento', 'Data Evento'])
             df_parcelas = rename_colunas_parcelas(df_parcelas)
             df_parcelas_download = df_parcelas.copy()

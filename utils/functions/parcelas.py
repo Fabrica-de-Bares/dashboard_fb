@@ -85,7 +85,19 @@ def rename_colunas_parcelas(df):
 		return None
 	
 
+def parcela_sem_categoria(serie):
+    # Parcela criada pela tela de Eventos da BlueMe (desde 16/11/2026) não tem categoria. Depois de um
+    # astype(str), o vazio vira 'None' ou 'nan'.
+    return serie.isna() | serie.astype(str).str.strip().isin(['', 'None', 'nan', 'NaN'])
+
+
 def calcular_repasses_gazit_parcelas(df_parcelas, df_eventos):
+    # Repasse à Gazit por parcela recebida: 70% da locação das salas Aroo e 30% do Anexo, líquido de 14,53%.
+    # Regra antiga (EPM): só a parcela marcada como Locação, rateada entre as salas pela proporção de cada uma
+    # no total de locação. Regra da BlueMe (BLUEME-565, 16/12/2026): a parcela não tem categoria e é uma fatia
+    # do total do evento, levando a parte de cada sala na mesma proporção (parcela / valor total do evento).
+    # Decide por evento: com alguma parcela categorizada, vale a regra antiga para todas as dele, para nunca
+    # contar a locação em dobro.
     df_eventos['Valor Locacao Total Aroos'] = (
         df_eventos['Valor Locação Aroo 1'] +
         df_eventos['Valor Locação Aroo 2'] +
@@ -95,7 +107,8 @@ def calcular_repasses_gazit_parcelas(df_parcelas, df_eventos):
         df_eventos[[
             'ID Evento', 'Total Gazit', 'Total Gazit Aroos', 'Total Gazit Anexo',
             'Valor Total Locação', 'Valor Locacao Total Aroos',
-            'Valor Locação Anexo', 'Valor Locação Notie', 'Valor Locação Mirante'
+            'Valor Locação Anexo', 'Valor Locação Notie', 'Valor Locação Mirante',
+            'Valor Total Evento'
         ]],
         how='inner', on='ID Evento'
     )
@@ -111,21 +124,26 @@ def calcular_repasses_gazit_parcelas(df_parcelas, df_eventos):
         if col not in df_parcelas.columns:
             df_parcelas[col] = 0.0
 
+    sem_categoria = parcela_sem_categoria(df_parcelas['Categoria Parcela'])
+    evento_com_categoria = (~sem_categoria).groupby(df_parcelas['ID Evento']).transform('any')
+    rateio_do_total = sem_categoria & ~evento_com_categoria
+
     for idx, row in df_parcelas.iterrows():
         if row['Categoria Parcela'] == 'Locação':
-            if row['Valor Total Locação'] != 0:
-                porcentagem = df_parcelas.loc[idx, 'Valor Parcela'] / df_parcelas.loc[idx, 'Valor Total Locação']
-                porcentagem_aroo = df_parcelas.loc[idx, 'Valor Locacao Total Aroos'] / df_parcelas.loc[idx, 'Valor Total Locação']
-                porcentagem_anexo = df_parcelas.loc[idx, 'Valor Locação Anexo'] / df_parcelas.loc[idx, 'Valor Total Locação']
-                porcentagem_notie = df_parcelas.loc[idx, 'Valor Locação Notie'] / df_parcelas.loc[idx, 'Valor Total Locação']
-                porcentagem_mirante = df_parcelas.loc[idx, 'Valor Locação Mirante'] / df_parcelas.loc[idx, 'Valor Total Locação']
-                df_parcelas.at[idx, 'Valor Parcela AROO'] = round(row['Valor Parcela'] * porcentagem_aroo, 2)
-                df_parcelas.at[idx, 'Valor Parcela ANEXO'] = round(row['Valor Parcela'] * porcentagem_anexo, 2)
-                df_parcelas.at[idx, 'Valor Parcela Notie'] = round(row['Valor Parcela'] * porcentagem_notie, 2)
-                df_parcelas.at[idx, 'Valor Parcela Mirante'] = round(row['Valor Parcela'] * porcentagem_mirante, 2)
-                df_parcelas.at[idx, 'Repasse_Gazit_Bruto'] = round(row['Total Gazit'] * porcentagem, 2)
-                df_parcelas.at[idx, 'Repasse Gazit Bruto Aroos'] = round(row['Total Gazit Aroos'] * porcentagem, 2)
-                df_parcelas.at[idx, 'Repasse Gazit Bruto Anexo'] = round(row['Total Gazit Anexo'] * porcentagem, 2)
+            base = row['Valor Total Locação']
+        elif rateio_do_total.loc[idx]:
+            base = row['Valor Total Evento']
+        else:
+            base = 0
+        if pd.notna(base) and base != 0:
+            porcentagem = row['Valor Parcela'] / base
+            df_parcelas.at[idx, 'Valor Parcela AROO'] = round(row['Valor Locacao Total Aroos'] * porcentagem, 2)
+            df_parcelas.at[idx, 'Valor Parcela ANEXO'] = round(row['Valor Locação Anexo'] * porcentagem, 2)
+            df_parcelas.at[idx, 'Valor Parcela Notie'] = round(row['Valor Locação Notie'] * porcentagem, 2)
+            df_parcelas.at[idx, 'Valor Parcela Mirante'] = round(row['Valor Locação Mirante'] * porcentagem, 2)
+            df_parcelas.at[idx, 'Repasse_Gazit_Bruto'] = round(row['Total Gazit'] * porcentagem, 2)
+            df_parcelas.at[idx, 'Repasse Gazit Bruto Aroos'] = round(row['Total Gazit Aroos'] * porcentagem, 2)
+            df_parcelas.at[idx, 'Repasse Gazit Bruto Anexo'] = round(row['Total Gazit Anexo'] * porcentagem, 2)
         else:
             df_parcelas.at[idx, 'Repasse_Gazit_Bruto'] = 0.0
             df_parcelas.at[idx, 'Repasse Gazit Bruto Aroos'] = 0.0
@@ -135,11 +153,10 @@ def calcular_repasses_gazit_parcelas(df_parcelas, df_eventos):
             df_parcelas.at[idx, 'Valor Parcela Notie'] = 0.0
             df_parcelas.at[idx, 'Valor Parcela Mirante'] = 0.0
 
-    mask = df_parcelas['Categoria Parcela'] == 'Locação'
+    mask = (df_parcelas['Categoria Parcela'] == 'Locação') | rateio_do_total
     df_parcelas.loc[mask, 'Repasse_Gazit_Liquido'] = (df_parcelas.loc[mask, 'Repasse_Gazit_Bruto'] * 0.8547).round(2)
     df_parcelas.loc[mask, 'Repasse Gazit Liquido Aroos'] = (df_parcelas.loc[mask, 'Repasse Gazit Bruto Aroos'] * 0.8547).round(2)
     df_parcelas.loc[mask, 'Repasse Gazit Liquido Anexo'] = (df_parcelas.loc[mask, 'Repasse Gazit Bruto Anexo'] * 0.8547).round(2)
+    df_parcelas['Rateio do Total'] = rateio_do_total
 
     return df_parcelas
-   
-

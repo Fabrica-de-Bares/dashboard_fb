@@ -35,6 +35,13 @@ def main():
 	df_eventos = GET_EVENTOS_E_ADITIVOS_PRICELESS()
 	df_parcelas = GET_PARCELAS_EVENTOS_PRICELESS()
 
+	# BLUEME-565: evento do Notiê com locação sem a divisão por sala fica fora do repasse até ser corrigido.
+	df_locacao_sem_sala = df_eventos[
+		(df_eventos['ID Casa'] == 149)
+		& (df_eventos['Status Evento'].isin(['Em negociação', 'Confirmado']))
+		& (pd.to_numeric(df_eventos['Valor Locação Espaço'], errors='coerce').fillna(0) > 0)
+	]
+
 	df_eventos = df_eventos[
 		(df_eventos['Valor Locação Aroo 1'] > 0) |
 		(df_eventos['Valor Locação Aroo 2'] > 0) |
@@ -91,6 +98,19 @@ def main():
 	with col2:
 		st.button(label='Atualizar', key='atualizar_gazit', on_click=st.cache_data.clear)
 	st.divider()
+
+	# Só para o time interno: o login da Gazit não vê este aviso.
+	if not st.session_state.get('is_gazit') and not df_locacao_sem_sala.empty:
+		st.warning(
+			f"{len(df_locacao_sem_sala)} evento(s) do Notiê com locação sem a divisão por sala: "
+			"não entram no repasse até alguém informar o % de cada sala na tela de Eventos da BlueMe."
+		)
+		with st.expander('Ver eventos'):
+			st.dataframe(
+				df_locacao_sem_sala[['ID Evento', 'Nome Evento', 'Data Evento', 'Status Evento']],
+				width='stretch',
+				hide_index=True,
+			)
 
 	# Seletor de ano
 	col1, col2 = st.columns([1, 1])
