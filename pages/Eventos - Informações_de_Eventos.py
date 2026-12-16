@@ -153,7 +153,7 @@ def main():
 
 		st.markdown("## Parcelas")
 		if df_parcelas is not None:
-			df_parcelas = df_parcelas.drop(columns=['ID Casa', 'Total Gazit Aroos', 'Total Gazit Anexo', 'Status Evento', 'Valor Total Locação', 'Total Gazit', 'Valor Locacao Total Aroos', 'Valor Locação Anexo', 'Valor Locação Notie', 'Valor Locação Mirante', 'Repasse_Gazit_Bruto', 'Repasse_Gazit_Liquido', 'Repasse Gazit Bruto Aroos', 'Repasse Gazit Liquido Aroos', 'Repasse Gazit Bruto Anexo', 'Repasse Gazit Liquido Anexo'])
+			df_parcelas = df_parcelas.drop(columns=['ID Casa', 'Total Gazit Aroos', 'Total Gazit Anexo', 'Status Evento', 'Valor Total Locação', 'Total Gazit', 'Valor Locacao Total Aroos', 'Valor Locação Anexo', 'Valor Locação Notie', 'Valor Locação Mirante', 'Repasse_Gazit_Bruto', 'Repasse_Gazit_Liquido', 'Repasse Gazit Bruto Aroos', 'Repasse Gazit Liquido Aroos', 'Repasse Gazit Bruto Anexo', 'Repasse Gazit Liquido Anexo', 'Valor Total Evento', 'Rateio do Total'])
 			st.dataframe(df_parcelas, width='stretch', hide_index=True)
 		else:
 			st.warning("Nenhuma parcela encontrada.")
