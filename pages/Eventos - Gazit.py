@@ -42,11 +42,14 @@ def main():
 		& (pd.to_numeric(df_eventos['Valor Locação Espaço'], errors='coerce').fillna(0) > 0)
 	]
 
+	# Só o Notiê: outra casa pode ter valor em Aroo 1 pelo campo único de salas antigas (BLUEME-540).
 	df_eventos = df_eventos[
-		(df_eventos['Valor Locação Aroo 1'] > 0) |
-		(df_eventos['Valor Locação Aroo 2'] > 0) |
-		(df_eventos['Valor Locação Aroo 3'] > 0) |
-		(df_eventos['Valor Locação Anexo'] > 0)
+		(df_eventos['ID Casa'] == 149) & (
+			(df_eventos['Valor Locação Aroo 1'] > 0) |
+			(df_eventos['Valor Locação Aroo 2'] > 0) |
+			(df_eventos['Valor Locação Aroo 3'] > 0) |
+			(df_eventos['Valor Locação Anexo'] > 0)
+		)
 	]
 	# Formata tipos de dados do dataframe de eventos
 	tipos_de_dados_eventos = {
