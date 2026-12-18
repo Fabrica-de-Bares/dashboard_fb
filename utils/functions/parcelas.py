@@ -91,13 +91,16 @@ def parcela_sem_categoria(serie):
     return serie.isna() | serie.astype(str).str.strip().isin(['', 'None', 'nan', 'NaN'])
 
 
-def calcular_repasses_gazit_parcelas(df_parcelas, df_eventos):
+def calcular_repasses_gazit_parcelas(df_parcelas, df_eventos, so_locacao=False):
     # Repasse à Gazit por parcela recebida: 70% da locação das salas Aroo e 30% do Anexo, líquido de 14,53%.
     # Regra antiga (EPM): só a parcela marcada como Locação, rateada entre as salas pela proporção de cada uma
     # no total de locação. Regra da BlueMe (BLUEME-565, 16/12/2026): a parcela não tem categoria e é uma fatia
     # do total do evento, levando a parte de cada sala na mesma proporção (parcela / valor total do evento).
     # Decide por evento: com alguma parcela categorizada, vale a regra antiga para todas as dele, para nunca
     # contar a locação em dobro.
+    # so_locacao (página da Gazit): a parcela Locação do EPM pode trazer junto gerador, mão de obra e outros
+    # itens. O repasse é só sobre a locação, então cada parcela leva a locação do evento na proporção dela na
+    # soma das parcelas Locação. Passe só parcelas válidas (sem estornada nem cancelada).
     df_eventos['Valor Locacao Total Aroos'] = (
         df_eventos['Valor Locação Aroo 1'] +
         df_eventos['Valor Locação Aroo 2'] +
@@ -128,9 +131,16 @@ def calcular_repasses_gazit_parcelas(df_parcelas, df_eventos):
     evento_com_categoria = (~sem_categoria).groupby(df_parcelas['ID Evento']).transform('any')
     rateio_do_total = sem_categoria & ~evento_com_categoria
 
+    soma_locacao = (
+        df_parcelas['Valor Parcela'].where(df_parcelas['Categoria Parcela'] == 'Locação', 0)
+        .groupby(df_parcelas['ID Evento']).transform('sum')
+    )
+
     for idx, row in df_parcelas.iterrows():
         if row['Categoria Parcela'] == 'Locação':
             base = row['Valor Total Locação']
+            if so_locacao and base:
+                base = max(base, soma_locacao.loc[idx])
         elif rateio_do_total.loc[idx]:
             base = row['Valor Total Evento']
         else:
