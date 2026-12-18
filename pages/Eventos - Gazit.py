@@ -23,6 +23,9 @@ st.set_page_config(
 	initial_sidebar_state="collapsed"
 )
 
+# Repasse só sobre a locação nas parcelas recebidas a partir desta data. Antes dela, vale a regra anterior.
+REPASSE_SO_LOCACAO_DESDE = datetime.date(2026, 11, 1)
+
 if 'loggedIn' not in st.session_state or not st.session_state['loggedIn']:
 	st.switch_page('Login.py')
 
@@ -123,7 +126,7 @@ def main():
 		ano = seletor_ano(2024, 2026, key='ano_faturamento')
 	st.divider()
 
-	df_parcelas = calcular_repasses_gazit_parcelas(df_parcelas, df_eventos, so_locacao=True)
+	df_parcelas = calcular_repasses_gazit_parcelas(df_parcelas, df_eventos, so_locacao_desde=REPASSE_SO_LOCACAO_DESDE)
 
 	df_parcelas_vencimento = df_filtrar_ano(df_parcelas, 'Data Vencimento', ano)
 	df_parcelas_recebimento = df_filtrar_ano(df_parcelas, 'Data Recebimento', ano)
