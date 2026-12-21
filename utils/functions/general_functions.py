@@ -535,7 +535,7 @@ def preparar_dados_lojas_user_financeiro():
         'Girondino', 'Girondino - CCBB', 'Hotel Maraba', 'Jacaré', 'Love Cabaret',
         'Orfeu', 'Riviera Bar', 'Sanduiche comunicação LTDA ', 'Tempus Fugit  Ltda ',
         'Ultra Evil Premium Ltda ', 'Bar Brahma - Granja', 'Brahma - Ribeirão', 'The Cavern', 'Terraço Notie',
-        'Nuv Gastrobar', 'INFERNO DE DANTE', 'Dante', 'Sala São Paulo'
+        'Nuv Gastrobar', 'INFERNO DE DANTE', 'Dante', 'Sala São Paulo', 'Avesso'
     ]
 
     # Notie SP entra por ID (149), não pelo nome
