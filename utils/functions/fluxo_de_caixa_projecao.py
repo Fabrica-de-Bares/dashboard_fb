@@ -563,10 +563,20 @@ def config_feriados():
     feriados_ano = calendario_brasil.holidays(ano)
     datas_feriados.extend([feriado[0] for feriado in feriados_ano])
 
+    # Dias sem pagamento da Zig que o workalendar não traz (conferido no extrato da Zig de 2024 a 2026)
+    pascoa = calendario_brasil.get_easter_sunday(ano)
+    datas_feriados.extend([
+      pascoa - timedelta(days=48),   # Carnaval (segunda)
+      pascoa - timedelta(days=47),   # Carnaval (terça)
+      pascoa - timedelta(days=2),    # Sexta-feira Santa
+      pascoa + timedelta(days=60),   # Corpus Christi
+      datetime.date(ano, 12, 31),    # Último dia do ano: sem expediente bancário
+    ])
+    if ano >= 2024:
+      datas_feriados.append(datetime.date(ano, 11, 20))  # Consciência Negra: feriado nacional desde 2024
+
   serie_datas_feriados = pd.Series(datas_feriados, name='Data_Feriado')
   serie_datas_feriados = pd.to_datetime(serie_datas_feriados)
-  nova_data = pd.to_datetime('2024-03-29')
-  serie_datas_feriados = pd.concat([serie_datas_feriados, pd.Series([nova_data])]).reset_index(drop=True)
 
   return serie_datas_feriados
 
