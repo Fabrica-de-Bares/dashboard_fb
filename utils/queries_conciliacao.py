@@ -4,8 +4,9 @@ from utils.functions.general_functions import dataframe_query, converter_datas
 from utils.constants.general_constants import casas_validas
 from utils.functions.general_functions_conciliacao import remove_antecipacoes_duplicadas
 from utils.parcelas_validas import (
-    FILTRO_PARCELAS_VALIDAS,
+    FILTRO_EVENTOS_CONCILIACAO,
     FILTRO_RECEITAS_CONCILIACAO,
+    FILTRO_STATUS_EVENTO_CONCILIACAO,
     PARCELAS_RECEITAS_EXTRAORDINARIAS,
 )
 
@@ -783,8 +784,8 @@ def GET_EVENTOS_FATURAM_AGREGADO():
       LEFT JOIN T_EMPRESAS te ON (tep.FK_EMPRESA = te.ID)
       LEFT JOIN T_PARCELAS_EVENTOS_PRICELESS tpep ON (tep.ID = tpep.FK_EVENTO_PRICELESS)
       WHERE tpep.DATA_VENCIMENTO_PARCELA IS NOT NULL AND tpep.DATA_RECEBIMENTO_PARCELA >= '2025-09-01 00:00:00'
-      AND tep.FK_STATUS_EVENTO IN (100, 101)
-      AND {FILTRO_PARCELAS_VALIDAS}
+      AND {FILTRO_STATUS_EVENTO_CONCILIACAO}
+      AND {FILTRO_EVENTOS_CONCILIACAO}
       GROUP BY te.ID, YEAR(tpep.DATA_RECEBIMENTO_PARCELA), MONTH(tpep.DATA_RECEBIMENTO_PARCELA)  
       ''')
     df_eventos_faturam_agregado['Categoria'] = 'Eventos'
@@ -829,7 +830,7 @@ def GET_EVENTOS():
       WHERE tpep.DATA_VENCIMENTO_PARCELA IS NOT NULL 
       AND tpep.DATA_RECEBIMENTO_PARCELA >= '2025-09-01 00:00:00'
       AND tep.FK_STATUS_EVENTO IN (100, 101)
-      AND {FILTRO_PARCELAS_VALIDAS}
+      AND {FILTRO_EVENTOS_CONCILIACAO}
       AND tsp.DESCRICAO NOT IN ('Desconto', 'Permuta')                         
       ORDER BY te.NOME_FANTASIA ASC, tpep.DATA_RECEBIMENTO_PARCELA DESC
       ''')
