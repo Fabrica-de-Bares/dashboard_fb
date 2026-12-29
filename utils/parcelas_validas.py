@@ -2,3 +2,14 @@
 # O estorno feito na BlueMe reabre o valor numa parcela nova (FK_PARCELA_ORIGEM): somar as duas conta em dobro.
 # Parcela sem status continua contando. Uso: AND {FILTRO_PARCELAS_VALIDAS}, com T_PARCELAS_EVENTOS_PRICELESS como tpep.
 FILTRO_PARCELAS_VALIDAS = 'COALESCE(tpep.FK_STATUS_PAGAMENTO, 0) <> 106 AND COALESCE(tpep.BIT_CANCELADA, 0) = 0'
+
+# Parcelas das receitas extraordinárias (5 por linha em T_RECEITAS_EXTRAORDINARIAS), com o status de cada uma. A
+# View_Parcelas_Agrupadas não traz o status. Uso: FROM ({PARCELAS_RECEITAS_EXTRAORDINARIAS}) vpa, com a estornada fora
+# por AND {FILTRO_RECEITAS_VALIDAS}. Parcela sem status continua contando.
+PARCELAS_RECEITAS_EXTRAORDINARIAS = ' UNION ALL '.join(
+    f'SELECT ID, FK_EMPRESA, FK_CLIENTE, DATA_VENCIMENTO_PARCELA_{n} AS DATA_VENCIMENTO, '
+    f'DATA_RECEBIMENTO_PARCELA_{n} AS DATA_RECEBIMENTO, VALOR_PARCELA_{n} AS VALOR_PARCELA, '
+    f'FK_STATUS_PAGAMENTO_PARCELA_{n} AS STATUS_PGTO FROM T_RECEITAS_EXTRAORDINARIAS'
+    for n in range(1, 6)
+)
+FILTRO_RECEITAS_VALIDAS = 'COALESCE(vpa.STATUS_PGTO, 0) <> 106'

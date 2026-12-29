@@ -3,7 +3,11 @@ import pandas as pd
 from utils.functions.general_functions import dataframe_query, converter_datas
 from utils.constants.general_constants import casas_validas
 from utils.functions.general_functions_conciliacao import remove_antecipacoes_duplicadas
-from utils.parcelas_validas import FILTRO_PARCELAS_VALIDAS
+from utils.parcelas_validas import (
+    FILTRO_PARCELAS_VALIDAS,
+    FILTRO_RECEITAS_VALIDAS,
+    PARCELAS_RECEITAS_EXTRAORDINARIAS,
+)
 
 # Blue Note SP (Sala 2) (178) entra somada ao Blue Note - São Paulo (110) em todas as
 # queries de dado deste arquivo: o financeiro concilia as duas como uma casa só (decisão
@@ -173,7 +177,7 @@ def GET_ZIG_FATURAMENTO():
 
 @st.cache_data
 def GET_PARCELAS_RECEIT_EXTR():
-    df_parc_receit_extr = dataframe_query('''
+    df_parc_receit_extr = dataframe_query(f'''
       SELECT 
           vpa.ID AS 'ID_Receita',
           CASE
@@ -264,6 +268,7 @@ def GET_PARCELAS_RECEIT_EXTR():
         te.ID = 110 # Blue Note - São Paulo
         AND tsp.DESCRICAO = 'Desconto'
       )
+      AND {FILTRO_RECEITAS_VALIDAS}
       AND tsp.DESCRICAO NOT IN ('Permuta', 'Encontro de Contas')                                        
       ORDER BY te.NOME_FANTASIA ASC, vpa.DATA_RECEBIMENTO DESC
     ''')
@@ -688,7 +693,7 @@ def GET_ORCAMENTOS():
 
 @st.cache_data
 def GET_FATURAMENTO_AGREGADO():
-    df_faturamento_agregado = dataframe_query('''
+    df_faturamento_agregado = dataframe_query(f'''
     # Faturamento Agregado
       SELECT 
         CASE
@@ -733,7 +738,7 @@ def GET_FATURAMENTO_AGREGADO():
       SUM(vpa.VALOR_PARCELA) as Valor_Bruto,
       0 as Desconto,
       SUM(vpa.VALOR_PARCELA) as Valor_Liquido
-      FROM View_Parcelas_Agrupadas vpa
+      FROM ({PARCELAS_RECEITAS_EXTRAORDINARIAS}) vpa
       INNER JOIN T_EMPRESAS te ON (vpa.FK_EMPRESA = te.ID)
       LEFT JOIN T_RECEITAS_EXTRAORDINARIAS tre ON (vpa.ID = tre.ID)
       LEFT JOIN T_RECEITAS_EXTRAORDINARIAS_CLIENTE trec ON (vpa.FK_CLIENTE = trec.ID)
@@ -743,6 +748,7 @@ def GET_FATURAMENTO_AGREGADO():
       LEFT JOIN T_CONTAS_BANCARIAS tcb ON (tre.FK_CONTA_BANCARIA = tcb.ID)
       WHERE vpa.DATA_RECEBIMENTO IS NOT NULL
       AND vpa.DATA_RECEBIMENTO >= '2025-01-01'
+      AND {FILTRO_RECEITAS_VALIDAS}
       AND trec2.ID IN (131,142,124,135,111,153,104,106,116,114,110,137)  # Bilheteria, Bilheteria-Rebate, Coleta de Oleo, Delivery, Eventos, Eventos de Marketing, Lojinha, Plataforma Ifood, Plataforma Rappi, Plataforma Total Acesso, Repasses FabLab, Voucher  
       GROUP BY te.ID, trec2.ID, YEAR(vpa.DATA_RECEBIMENTO), MONTH(vpa.DATA_RECEBIMENTO)          
       ''')
