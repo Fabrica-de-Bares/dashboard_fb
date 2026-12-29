@@ -217,7 +217,11 @@ def GET_FATURAMENTO_EVENTOS_PRICELESS():
                 COALESCE(VALOR_COMISSAO_BV,0)+
                 COALESCE(VALOR_EXTRAS_GERAIS,0)+
                 COALESCE(VALOR_IMPOSTO,0)+
-                COALESCE(VALOR_ACRESCIMO_FORMA_PAGAMENTO,0),2) AS Valor_Outros_Total
+                COALESCE(VALOR_ACRESCIMO_FORMA_PAGAMENTO,0),2) AS Valor_Outros_Total,
+            -- Mesma regra do download da DRE (BLUEME-565): parcela da BlueMe não tem categoria; sem nenhuma categorizada
+            -- no evento, cada parcela é uma fatia do total do evento e leva cada valor na mesma proporção.
+            (SELECT COUNT(*) FROM T_PARCELAS_EVENTOS_PRICELESS x
+              WHERE x.FK_EVENTO_PRICELESS = T_EVENTOS_PRICELESS.ID AND x.FK_CATEGORIA_PARCELA IS NOT NULL) AS Parcelas_Com_Categoria
         FROM T_EVENTOS_PRICELESS
         )
         SELECT
@@ -229,62 +233,67 @@ def GET_FATURAMENTO_EVENTOS_PRICELESS():
         SUM(
            (CASE 
 	           WHEN tcep.DESCRICAO='A&B' THEN ROUND(COALESCE(tep.VALOR_AB,0) * COALESCE(tpep.VALOR_PARCELA / NULLIF(tep.VALOR_AB,0),0),2) 
+	           WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_AB,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) 
 	           ELSE 0 
 	        END)
            +
            (CASE 
 	           WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_TAXA_SERVICO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) 
+	           WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_TAXA_SERVICO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) 
 	           ELSE 0 
 	        END)                                       
         ) AS 'Eventos A&B',
         SUM(
            (CASE 
            	   WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_ARTISTICO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) 
+               WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_ARTISTICO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) 
                ELSE 0 
             END)
            +
            (CASE 
 	           WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_TECNICO_SOM,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) 
+	           WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_TECNICO_SOM,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) 
 	           ELSE 0 
 	        END)
            +
            (CASE 
 	           WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_COUVERT_ARTISTICO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) 
+	           WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_COUVERT_ARTISTICO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) 
 	           ELSE 0 
 	        END)                                         
         ) AS 'Eventos Couvert',
         SUM(
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_GERADOR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_GERADOR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_GERADOR,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_DECORACAO_MOBILIARIO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_DECORACAO_MOBILIARIO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_DECORACAO_MOBILIARIO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_UTENSILIOS,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_UTENSILIOS,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_UTENSILIOS,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_MAO_DE_OBRA_EXTRA,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_MAO_DE_OBRA_EXTRA,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_MAO_DE_OBRA_EXTRA,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_COMISSAO_BV,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_COMISSAO_BV,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_COMISSAO_BV,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_TAXA_ADMINISTRATIVA,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_TAXA_ADMINISTRATIVA,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_TAXA_ADMINISTRATIVA,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_EXTRAS_GERAIS,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_EXTRAS_GERAIS,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_EXTRAS_GERAIS,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_IMPOSTO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_IMPOSTO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_IMPOSTO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_ACRESCIMO_FORMA_PAGAMENTO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_ACRESCIMO_FORMA_PAGAMENTO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_ACRESCIMO_FORMA_PAGAMENTO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_1,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_1,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_1,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_2,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_2,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_2,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_3,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_3,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_3,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ANEXO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ANEXO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ANEXO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_NOTIE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_NOTIE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_NOTIE,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_MIRANTE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END)
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_MIRANTE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_MIRANTE,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END)                                        
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)                                        
         ) AS 'Eventos Locações',
         MONTH(tep.DATA_EVENTO) AS 'Mês',
         YEAR(tep.DATA_EVENTO) AS 'Ano'                                                                                                                                                                                      
@@ -605,7 +614,11 @@ def _GET_EVENTOS_CONCIERGE_PRICELESS_novo():
                 COALESCE(VALOR_TAXA_ADMINISTRATIVA,0)+
                 COALESCE(VALOR_EXTRAS_GERAIS,0)+
                 COALESCE(VALOR_IMPOSTO,0)+
-                COALESCE(VALOR_ACRESCIMO_FORMA_PAGAMENTO,0),2) AS Valor_Outros_Total
+                COALESCE(VALOR_ACRESCIMO_FORMA_PAGAMENTO,0),2) AS Valor_Outros_Total,
+            -- Mesma regra do download da DRE (BLUEME-565): parcela da BlueMe não tem categoria; sem nenhuma categorizada
+            -- no evento, cada parcela é uma fatia do total do evento e leva cada valor na mesma proporção.
+            (SELECT COUNT(*) FROM T_PARCELAS_EVENTOS_PRICELESS x
+              WHERE x.FK_EVENTO_PRICELESS = T_EVENTOS_PRICELESS.ID AND x.FK_CATEGORIA_PARCELA IS NOT NULL) AS Parcelas_Com_Categoria
         FROM T_EVENTOS_PRICELESS
         WHERE FK_CONCIERGE IS NOT NULL
         )
@@ -619,25 +632,25 @@ def _GET_EVENTOS_CONCIERGE_PRICELESS_novo():
         tcep.DESCRICAO AS 'Categoria Parcela',
         ROUND(COALESCE(tpep.VALOR_PARCELA,0),2) AS 'Valor_Parcela',
         ROUND(COALESCE(tep.VALOR_TOTAL_EVENTO,0),2) AS 'Valor Total',
-        CASE WHEN tcep.DESCRICAO='A&B' THEN ROUND(COALESCE(tep.VALOR_AB,0) * COALESCE(tpep.VALOR_PARCELA / NULLIF(tep.VALOR_AB,0),0),2) ELSE 0 END AS 'Valor AB',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_TAXA_SERVICO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Taxa Serviço',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_ARTISTICO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Contratação Artístico',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_TECNICO_SOM,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Contratação Técnico de Som',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_GERADOR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Locação Gerador',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_DECORACAO_MOBILIARIO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Locação Decoração/Mobiliário',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_UTENSILIOS,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Locação Utensílios',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_MAO_DE_OBRA_EXTRA,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Mão de Obra Extra',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_TAXA_ADMINISTRATIVA,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Taxa Administrativa',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_EXTRAS_GERAIS,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Extras Gerais',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_IMPOSTO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor_Imposto',
-        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_ACRESCIMO_FORMA_PAGAMENTO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) ELSE 0 END AS 'Valor Acréscimo Forma de Pagamento',
-        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_1,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END AS 'Valor Locação Aroo 1',
-        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_2,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END AS 'Valor Locação Aroo 2',
-        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_3,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END AS 'Valor Locação Aroo 3',
-        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ANEXO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END AS 'Valor Locação Anexo',
-        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_NOTIE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END AS 'Valor Locação Notie',
-        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_MIRANTE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END AS 'Valor Locação Mirante',
-        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) ELSE 0 END AS 'Valor Locação Bar',
+        CASE WHEN tcep.DESCRICAO='A&B' THEN ROUND(COALESCE(tep.VALOR_AB,0) * COALESCE(tpep.VALOR_PARCELA / NULLIF(tep.VALOR_AB,0),0),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_AB,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor AB',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_TAXA_SERVICO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_TAXA_SERVICO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Taxa Serviço',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_ARTISTICO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_ARTISTICO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Contratação Artístico',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_TECNICO_SOM,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_CONTRATACAO_TECNICO_SOM,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Contratação Técnico de Som',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_GERADOR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_GERADOR,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Gerador',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_DECORACAO_MOBILIARIO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_DECORACAO_MOBILIARIO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Decoração/Mobiliário',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_UTENSILIOS,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_UTENSILIOS,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Utensílios',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_MAO_DE_OBRA_EXTRA,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_MAO_DE_OBRA_EXTRA,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Mão de Obra Extra',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_TAXA_ADMINISTRATIVA,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_TAXA_ADMINISTRATIVA,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Taxa Administrativa',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_EXTRAS_GERAIS,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_EXTRAS_GERAIS,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Extras Gerais',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_IMPOSTO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_IMPOSTO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor_Imposto',
+        CASE WHEN tcep.DESCRICAO='Outros' THEN ROUND(COALESCE(tep.VALOR_ACRESCIMO_FORMA_PAGAMENTO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Outros_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_ACRESCIMO_FORMA_PAGAMENTO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Acréscimo Forma de Pagamento',
+        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_1,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_1,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Aroo 1',
+        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_2,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_2,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Aroo 2',
+        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_3,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_AROO_3,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Aroo 3',
+        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ANEXO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ANEXO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Anexo',
+        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_NOTIE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_NOTIE,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Notie',
+        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_MIRANTE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_MIRANTE,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Mirante',
+        CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Bar',
         tpep.DATA_VENCIMENTO_PARCELA AS 'Data_Vencimento',
         tsp.DESCRICAO AS 'Status_Pagamento',
         tpep.DATA_RECEBIMENTO_PARCELA AS 'Data_Recebimento'
