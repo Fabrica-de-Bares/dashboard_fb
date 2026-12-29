@@ -5,7 +5,7 @@ from utils.constants.general_constants import casas_validas
 from utils.functions.general_functions_conciliacao import remove_antecipacoes_duplicadas
 from utils.parcelas_validas import (
     FILTRO_PARCELAS_VALIDAS,
-    FILTRO_RECEITAS_VALIDAS,
+    FILTRO_RECEITAS_CONCILIACAO,
     PARCELAS_RECEITAS_EXTRAORDINARIAS,
 )
 
@@ -268,7 +268,7 @@ def GET_PARCELAS_RECEIT_EXTR():
         te.ID = 110 # Blue Note - São Paulo
         AND tsp.DESCRICAO = 'Desconto'
       )
-      AND {FILTRO_RECEITAS_VALIDAS}
+      AND {FILTRO_RECEITAS_CONCILIACAO}
       AND tsp.DESCRICAO NOT IN ('Permuta', 'Encontro de Contas')                                        
       ORDER BY te.NOME_FANTASIA ASC, vpa.DATA_RECEBIMENTO DESC
     ''')
@@ -748,7 +748,7 @@ def GET_FATURAMENTO_AGREGADO():
       LEFT JOIN T_CONTAS_BANCARIAS tcb ON (tre.FK_CONTA_BANCARIA = tcb.ID)
       WHERE vpa.DATA_RECEBIMENTO IS NOT NULL
       AND vpa.DATA_RECEBIMENTO >= '2025-01-01'
-      AND {FILTRO_RECEITAS_VALIDAS}
+      AND {FILTRO_RECEITAS_CONCILIACAO}
       AND trec2.ID IN (131,142,124,135,111,153,104,106,116,114,110,137)  # Bilheteria, Bilheteria-Rebate, Coleta de Oleo, Delivery, Eventos, Eventos de Marketing, Lojinha, Plataforma Ifood, Plataforma Rappi, Plataforma Total Acesso, Repasses FabLab, Voucher  
       GROUP BY te.ID, trec2.ID, YEAR(vpa.DATA_RECEBIMENTO), MONTH(vpa.DATA_RECEBIMENTO)          
       ''')
