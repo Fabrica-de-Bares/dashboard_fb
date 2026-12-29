@@ -354,7 +354,8 @@ def DRE_BD_EVENTOS_NOVO_PRICELESS(ids_casa):
     	COALESCE(VALOR_LOCACAO_ANEXO,0)+
     	COALESCE(VALOR_LOCACAO_NOTIE,0)+
     	COALESCE(VALOR_LOCACAO_MIRANTE,0)+
-    	COALESCE(VALOR_LOCACAO_BAR,0),2) AS Valor_Locacao_Total,
+    	COALESCE(VALOR_LOCACAO_BAR,0)+
+                COALESCE(VALOR_LOCACAO_ESPACO,0),2) AS Valor_Locacao_Total,
     ROUND(
     	COALESCE(VALOR_TAXA_SERVICO,0)+
     	COALESCE(VALOR_LOCACAO_DECORACAO_MOBILIARIO,0)+
@@ -406,7 +407,9 @@ SELECT
   tsp.DESCRICAO AS 'Status_Pagamento',
   tpep.DATA_RECEBIMENTO_PARCELA AS 'Data_Recebimento',
   DATE_FORMAT(tep.DATA_EVENTO,'%m/%Y') AS 'Mes_Texto_Evento',
-  DATE_FORMAT(tpep.DATA_RECEBIMENTO_PARCELA,'%m/%Y') AS 'Mes_Texto_Recebimento'
+  DATE_FORMAT(tpep.DATA_RECEBIMENTO_PARCELA,'%m/%Y') AS 'Mes_Texto_Recebimento',
+  -- Locação ainda sem sala definida. Fica por último: a planilha modelo soma as colunas de BD_Eventos_Novo pela posição.
+  CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ESPACO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ESPACO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END AS 'Valor Locação Espaço'
 FROM T_PARCELAS_EVENTOS_PRICELESS tpep
 JOIN T_EVENTOS_PRICELESS tep ON tpep.FK_EVENTO_PRICELESS = tep.ID
 LEFT JOIN TOTALS t ON t.ID = tep.ID

@@ -206,7 +206,8 @@ def GET_FATURAMENTO_EVENTOS_PRICELESS():
                 COALESCE(VALOR_LOCACAO_ANEXO,0)+
                 COALESCE(VALOR_LOCACAO_NOTIE,0)+
                 COALESCE(VALOR_LOCACAO_MIRANTE,0)+
-                COALESCE(VALOR_LOCACAO_BAR,0),2) AS Valor_Locacao_Total,
+                COALESCE(VALOR_LOCACAO_BAR,0)+
+                COALESCE(VALOR_LOCACAO_ESPACO,0),2) AS Valor_Locacao_Total,
             ROUND(
                 COALESCE(VALOR_TAXA_SERVICO,0)+
                 COALESCE(VALOR_LOCACAO_DECORACAO_MOBILIARIO,0)+
@@ -293,7 +294,9 @@ def GET_FATURAMENTO_EVENTOS_PRICELESS():
            +
            (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_MIRANTE,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_MIRANTE,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
            +
-           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)                                        
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_BAR,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)
+           +
+           (CASE WHEN tcep.DESCRICAO='Locação' THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ESPACO,0) * (tpep.VALOR_PARCELA / NULLIF(t.Valor_Locacao_Total,0)),2) WHEN tcep.ID IS NULL AND t.Parcelas_Com_Categoria = 0 THEN ROUND(COALESCE(tep.VALOR_LOCACAO_ESPACO,0) * (tpep.VALOR_PARCELA / NULLIF(tep.VALOR_TOTAL_EVENTO,0)),2) ELSE 0 END)                                        
         ) AS 'Eventos Locações',
         MONTH(tep.DATA_EVENTO) AS 'Mês',
         YEAR(tep.DATA_EVENTO) AS 'Ano'                                                                                                                                                                                      
