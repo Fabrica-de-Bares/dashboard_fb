@@ -42,7 +42,8 @@ def main():
     # Recupera dados dos eventos e parcelas para seção de faturamento
     df_orcamentos_faturamento = df_orcamentos.copy()
     df_eventos_faturamento = GET_EVENTOS_E_ADITIVOS_PRICELESS()
-    df_parcelas = GET_PARCELAS_EVENTOS_PRICELESS()
+    # Parcela estornada ou cancelada não conta em nada (mesma regra da tela de Eventos da BlueMe)
+    df_parcelas = GET_PARCELAS_EVENTOS_PRICELESS(so_parcelas_validas=True)
 
     # Acessos das comissões dos vendedores por logins de vendedores (email)
     df_acessos_comissoes = GET_ACESSOS_COMISSOES()
