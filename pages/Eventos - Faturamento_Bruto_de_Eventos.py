@@ -37,7 +37,8 @@ def main():
 
 	# Recupera dados dos eventos e parcelas
 	df_eventos = GET_EVENTOS_E_ADITIVOS_PRICELESS()
-	df_parcelas = GET_PARCELAS_EVENTOS_PRICELESS()
+	# Parcela estornada ou cancelada não conta em nada (mesma regra da tela de Eventos da BlueMe)
+	df_parcelas = GET_PARCELAS_EVENTOS_PRICELESS(so_parcelas_validas=True)
 	df_orcamentos = GET_ORCAMENTOS_EVENTOS()
 
 	# Formata tipos de dados do dataframe de eventos

@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from utils.concierge_corte import CORTE_CONCIERGE, juntar_concierge
+from utils.parcelas_validas import FILTRO_PARCELAS_VALIDAS
 from utils.functions.general_functions import dataframe_query
 from utils.constants.general_constants import casas_validas
 
@@ -150,6 +151,7 @@ def GET_FATURAMENTO_EVENTOS():
     LEFT JOIN T_EMPRESAS te ON (tep.FK_EMPRESA = te.ID)
     WHERE tep.FK_STATUS_EVENTO = 101
     AND tep.FK_CONCIERGE IS NULL
+    AND {FILTRO_PARCELAS_VALIDAS}
     GROUP BY
         te.ID,
         te.NOME_FANTASIA,
@@ -296,6 +298,7 @@ def GET_FATURAMENTO_EVENTOS_PRICELESS():
         WHERE te.ID = 149
         AND tep.FK_STATUS_EVENTO = 101
         AND tep.FK_CONCIERGE IS NULL # Concierge entra por GET_EVENTOS_CONCIERGE_PRICELESS
+        AND {FILTRO_PARCELAS_VALIDAS}
         GROUP BY
 	        te.ID,
 	        te.NOME_FANTASIA,
@@ -647,6 +650,7 @@ def _GET_EVENTOS_CONCIERGE_PRICELESS_novo():
         WHERE te.ID = 149
         AND tep.FK_STATUS_EVENTO = 101
         AND tep.FK_CONCIERGE IS NOT NULL
+        AND {FILTRO_PARCELAS_VALIDAS}
         ORDER BY tep.DATA_EVENTO DESC;
     ''')
 

@@ -45,7 +45,8 @@ def main():
 	df_eventos.loc[eh_concierge, 'Casa'] = 'Terraço Notie'
 	df_eventos.loc[eh_concierge, 'ID Casa'] = 162
 
-	df_parcelas = GET_PARCELAS_EVENTOS_CONCIERGE()
+	# Parcela estornada ou cancelada não conta em nada (mesma regra da tela de Eventos da BlueMe)
+	df_parcelas = GET_PARCELAS_EVENTOS_CONCIERGE(so_parcelas_validas=True)
 	eh_concierge = df_parcelas['ID Evento'].astype(str).str.startswith('C-')
 	df_parcelas.loc[eh_concierge, 'Casa'] = 'Terraço Notie'
 	df_parcelas.loc[eh_concierge, 'ID Casa'] = 162

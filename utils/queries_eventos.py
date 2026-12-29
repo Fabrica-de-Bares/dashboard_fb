@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from utils.concierge_corte import CORTE_CONCIERGE, juntar_concierge
+from utils.parcelas_validas import FILTRO_PARCELAS_VALIDAS
 from utils.functions.general_functions import dataframe_query, execute_query
 
 
@@ -249,7 +250,7 @@ def GET_ADITIVOS():
 def GET_PARCELAS_EVENTOS_PRICELESS(incluir_concierge=False, so_parcelas_validas=False):
    	# so_parcelas_validas: tira parcela estornada (status 106) e cancelada, como a tela de Eventos da BlueMe.
    	# O estorno feito na BlueMe reabre o valor numa parcela nova (FK_PARCELA_ORIGEM); a estornada contaria em dobro.
-   	filtro_validas = 'AND COALESCE(tpep.FK_STATUS_PAGAMENTO, 0) <> 106 AND COALESCE(tpep.BIT_CANCELADA, 0) = 0' if so_parcelas_validas else ''
+   	filtro_validas = f'AND {FILTRO_PARCELAS_VALIDAS}' if so_parcelas_validas else ''
    	return dataframe_query(f'''
 		SELECT
 			tpep.ID AS 'ID Parcela',
@@ -580,6 +581,7 @@ def GET_PARCELAS_EVENTOS_AUDITORIA():
 			LEFT JOIN T_EMPRESAS te ON te.ID = tep.FK_EMPRESA
 			LEFT JOIN T_STATUS_EVENTO_PRE tsep ON tsep.ID = tep.FK_STATUS_EVENTO
 		WHERE tep.FK_CONCIERGE IS NULL
+			AND {FILTRO_PARCELAS_VALIDAS}
 	''')
 
 
@@ -928,11 +930,12 @@ def _GET_EVENTOS_CONCIERGE_antigo():
 # Concierge (Gabriel, 19/11/2026): até o corte, a tabela antiga (consulta igual à de antes);
 # do corte em diante, T_EVENTOS_PRICELESS com FK_CONCIERGE. Ver utils/concierge_corte.py.
 @st.cache_data
-def GET_PARCELAS_EVENTOS_CONCIERGE():
-	return juntar_concierge(_GET_PARCELAS_EVENTOS_CONCIERGE_novo(), _GET_PARCELAS_EVENTOS_CONCIERGE_antigo())
+def GET_PARCELAS_EVENTOS_CONCIERGE(so_parcelas_validas=False):
+	return juntar_concierge(_GET_PARCELAS_EVENTOS_CONCIERGE_novo(so_parcelas_validas), _GET_PARCELAS_EVENTOS_CONCIERGE_antigo())
 
 
-def _GET_PARCELAS_EVENTOS_CONCIERGE_novo():
+def _GET_PARCELAS_EVENTOS_CONCIERGE_novo(so_parcelas_validas=False):
+   	filtro_validas = f'AND {FILTRO_PARCELAS_VALIDAS}' if so_parcelas_validas else ''
    	return dataframe_query(f'''
 		SELECT
 			CONCAT('C-', tpep.ID) AS 'ID Parcela',
@@ -953,6 +956,7 @@ def _GET_PARCELAS_EVENTOS_CONCIERGE_novo():
 			LEFT JOIN T_EMPRESAS te ON te.ID = tep.FK_EMPRESA
 			LEFT JOIN T_STATUS_EVENTO_PRE tsep ON tsep.ID = tep.FK_STATUS_EVENTO
 		WHERE tep.FK_CONCIERGE IS NOT NULL
+			{filtro_validas}
 		ORDER BY `ID Casa` DESC, tpep.ID DESC
 	''')
 

@@ -1,5 +1,6 @@
 import streamlit as st
 from utils.concierge_corte import CORTE_CONCIERGE, juntar_concierge
+from utils.parcelas_validas import FILTRO_PARCELAS_VALIDAS
 from utils.functions.general_functions import dataframe_query
 from utils.consumo_funcionario import cte_contagens_consumo, sem_lancamento_no_epm
 
@@ -335,6 +336,7 @@ def DRE_BD_EVENTOS_NOVO(ids_casa):
   WHERE te.ID IN ({ids_casa})
   AND tep.FK_STATUS_EVENTO = 101
   AND tep.FK_CONCIERGE IS NULL # Concierge tem aba própria (DRE_EVENTOS_CONCIERGE)
+  AND {FILTRO_PARCELAS_VALIDAS}
   ORDER BY tep.DATA_EVENTO DESC;
   ''')
 
@@ -414,6 +416,7 @@ LEFT JOIN T_CATEGORIA_EVENTO_PRICELESS tcep ON tpep.FK_CATEGORIA_PARCELA = tcep.
 WHERE te.ID IN ({ids_casa})
 AND tep.FK_STATUS_EVENTO = 101
 AND tep.FK_CONCIERGE IS NULL # Concierge tem aba própria (DRE_EVENTOS_CONCIERGE)
+AND {FILTRO_PARCELAS_VALIDAS}
 ORDER BY tep.DATA_EVENTO DESC;
 ''')
 
@@ -1182,6 +1185,7 @@ LEFT JOIN T_CATEGORIA_EVENTO_PRICELESS tcep ON tpep.FK_CATEGORIA_PARCELA = tcep.
 WHERE te.ID IN ({ids_casa})
 AND tep.FK_STATUS_EVENTO = 101
 AND tep.FK_CONCIERGE IS NOT NULL
+AND {FILTRO_PARCELAS_VALIDAS}
 ORDER BY tep.DATA_EVENTO DESC;  
 ''')
 
