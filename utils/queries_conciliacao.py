@@ -3,7 +3,12 @@ import pandas as pd
 from utils.functions.general_functions import dataframe_query, converter_datas
 from utils.constants.general_constants import casas_validas
 from utils.functions.general_functions_conciliacao import remove_antecipacoes_duplicadas
-from utils.parcelas_validas import FILTRO_PARCELAS_VALIDAS
+from utils.parcelas_validas import (
+    FILTRO_EVENTOS_CONCILIACAO,
+    FILTRO_RECEITAS_CONCILIACAO,
+    FILTRO_STATUS_EVENTO_CONCILIACAO,
+    PARCELAS_RECEITAS_EXTRAORDINARIAS,
+)
 
 # Blue Note SP (Sala 2) (178) entra somada ao Blue Note - São Paulo (110) em todas as
 # queries de dado deste arquivo: o financeiro concilia as duas como uma casa só (decisão
@@ -173,7 +178,7 @@ def GET_ZIG_FATURAMENTO():
 
 @st.cache_data
 def GET_PARCELAS_RECEIT_EXTR():
-    df_parc_receit_extr = dataframe_query('''
+    df_parc_receit_extr = dataframe_query(f'''
       SELECT 
           vpa.ID AS 'ID_Receita',
           CASE
@@ -264,6 +269,7 @@ def GET_PARCELAS_RECEIT_EXTR():
         te.ID = 110 # Blue Note - São Paulo
         AND tsp.DESCRICAO = 'Desconto'
       )
+      AND {FILTRO_RECEITAS_CONCILIACAO}
       AND tsp.DESCRICAO NOT IN ('Permuta', 'Encontro de Contas')                                        
       ORDER BY te.NOME_FANTASIA ASC, vpa.DATA_RECEBIMENTO DESC
     ''')
@@ -688,7 +694,7 @@ def GET_ORCAMENTOS():
 
 @st.cache_data
 def GET_FATURAMENTO_AGREGADO():
-    df_faturamento_agregado = dataframe_query('''
+    df_faturamento_agregado = dataframe_query(f'''
     # Faturamento Agregado
       SELECT 
         CASE
@@ -733,7 +739,7 @@ def GET_FATURAMENTO_AGREGADO():
       SUM(vpa.VALOR_PARCELA) as Valor_Bruto,
       0 as Desconto,
       SUM(vpa.VALOR_PARCELA) as Valor_Liquido
-      FROM View_Parcelas_Agrupadas vpa
+      FROM ({PARCELAS_RECEITAS_EXTRAORDINARIAS}) vpa
       INNER JOIN T_EMPRESAS te ON (vpa.FK_EMPRESA = te.ID)
       LEFT JOIN T_RECEITAS_EXTRAORDINARIAS tre ON (vpa.ID = tre.ID)
       LEFT JOIN T_RECEITAS_EXTRAORDINARIAS_CLIENTE trec ON (vpa.FK_CLIENTE = trec.ID)
@@ -743,6 +749,7 @@ def GET_FATURAMENTO_AGREGADO():
       LEFT JOIN T_CONTAS_BANCARIAS tcb ON (tre.FK_CONTA_BANCARIA = tcb.ID)
       WHERE vpa.DATA_RECEBIMENTO IS NOT NULL
       AND vpa.DATA_RECEBIMENTO >= '2025-01-01'
+      AND {FILTRO_RECEITAS_CONCILIACAO}
       AND trec2.ID IN (131,142,124,135,111,153,104,106,116,114,110,137)  # Bilheteria, Bilheteria-Rebate, Coleta de Oleo, Delivery, Eventos, Eventos de Marketing, Lojinha, Plataforma Ifood, Plataforma Rappi, Plataforma Total Acesso, Repasses FabLab, Voucher  
       GROUP BY te.ID, trec2.ID, YEAR(vpa.DATA_RECEBIMENTO), MONTH(vpa.DATA_RECEBIMENTO)          
       ''')
@@ -777,8 +784,8 @@ def GET_EVENTOS_FATURAM_AGREGADO():
       LEFT JOIN T_EMPRESAS te ON (tep.FK_EMPRESA = te.ID)
       LEFT JOIN T_PARCELAS_EVENTOS_PRICELESS tpep ON (tep.ID = tpep.FK_EVENTO_PRICELESS)
       WHERE tpep.DATA_VENCIMENTO_PARCELA IS NOT NULL AND tpep.DATA_RECEBIMENTO_PARCELA >= '2025-09-01 00:00:00'
-      AND tep.FK_STATUS_EVENTO IN (100, 101)
-      AND {FILTRO_PARCELAS_VALIDAS}
+      AND {FILTRO_STATUS_EVENTO_CONCILIACAO}
+      AND {FILTRO_EVENTOS_CONCILIACAO}
       GROUP BY te.ID, YEAR(tpep.DATA_RECEBIMENTO_PARCELA), MONTH(tpep.DATA_RECEBIMENTO_PARCELA)  
       ''')
     df_eventos_faturam_agregado['Categoria'] = 'Eventos'
@@ -823,7 +830,7 @@ def GET_EVENTOS():
       WHERE tpep.DATA_VENCIMENTO_PARCELA IS NOT NULL 
       AND tpep.DATA_RECEBIMENTO_PARCELA >= '2025-09-01 00:00:00'
       AND tep.FK_STATUS_EVENTO IN (100, 101)
-      AND {FILTRO_PARCELAS_VALIDAS}
+      AND {FILTRO_EVENTOS_CONCILIACAO}
       AND tsp.DESCRICAO NOT IN ('Desconto', 'Permuta')                         
       ORDER BY te.NOME_FANTASIA ASC, tpep.DATA_RECEBIMENTO_PARCELA DESC
       ''')
